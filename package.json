@@ -1,0 +1,16 @@
+{
+  "name": "tetrahedral-kite-simulator-v2",
+  "version": "2.0.0",
+  "description": "正四面體風箏模擬器 V2.0 — 物理模型校正與科學驗證（達文西之眼跨領域選修課程）",
+  "type": "module",
+  "scripts": {
+    "serve": "node scripts/serve_local.mjs",
+    "test:phase2": "node tests/phase2_core_physics.test.mjs",
+    "test:phase3": "node tests/phase3_structure.test.mjs",
+    "test:verify": "node tests/phase4_verification.mjs",
+    "test": "node tests/phase2_core_physics.test.mjs && node tests/phase3_structure.test.mjs && node tests/phase4_verification.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
