@@ -59,6 +59,16 @@ export class KiteSceneManager {
     this.controls.zoomSpeed = 1.3;
     this.controls.minZoom = 0.15;
     this.controls.maxZoom = 40;
+    // 明確支援單指旋轉、雙指縮放與雙指平移
+    this.controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN
+    };
+
+    // 實際可用視區邊距（單位 px，依頂部列與底部抽屜動態更新，供光學中心偏移與取景使用）
+    this.viewportW = w;
+    this.viewportH = h;
+    this.safeInsets = { top: 0, bottom: 0, left: 0, right: 0 };
 
     this._setupLighting();
     this._createEnvironment();
@@ -292,12 +302,45 @@ export class KiteSceneManager {
     this.controls.update();
   }
 
+  /**
+   * 設定目前實際未被 UI 面板／底部抽屜遮蔽之可用視區邊距（px），
+   * 並透過 Three.js setViewOffset 將 3D 光學中心平滑對齊至可用視區中央（完全不更動物理狀態）。
+   */
+  setSafeInsets(insets) {
+    this.safeInsets = {
+      top: insets.top || 0,
+      bottom: insets.bottom || 0,
+      left: insets.left || 0,
+      right: insets.right || 0
+    };
+    this._applyViewOffset();
+  }
+
+  _applyViewOffset() {
+    const W = Math.max(this.viewportW, 1);
+    const H = Math.max(this.viewportH, 1);
+    const { top, bottom, left, right } = this.safeInsets;
+    // 可用區域中心相對於完整畫布中心之像素偏移；正值代表將渲染主體向上／向左移動以避開底部抽屜或右側欄
+    const shiftX = (right - left) * 0.5;
+    const shiftY = (bottom - top) * 0.5;
+
+    if (Math.abs(shiftX) < 1 && Math.abs(shiftY) < 1) {
+      this.perspCamera.clearViewOffset();
+      this.orthoCamera.clearViewOffset();
+    } else {
+      this.perspCamera.setViewOffset(W, H, shiftX, shiftY, W, H);
+      this.orthoCamera.setViewOffset(W, H, shiftX, shiftY, W, H);
+    }
+    this.perspCamera.updateProjectionMatrix();
+    this.orthoCamera.updateProjectionMatrix();
+  }
+
   _updateOrthoFrustum() {
     this.orthoCamera.left = -this.orthoHalfHeight * this.aspect;
     this.orthoCamera.right = this.orthoHalfHeight * this.aspect;
     this.orthoCamera.top = this.orthoHalfHeight;
     this.orthoCamera.bottom = -this.orthoHalfHeight;
-    this.orthoCamera.updateProjectionMatrix();
+    this._applyViewOffset();
   }
 
   /**
@@ -463,10 +506,17 @@ export class KiteSceneManager {
 
     const center = new THREE.Vector3(kitePos.x, kitePos.y, kitePos.z);
 
-    // 1. 幾何分析視角（正視 / 側視 / 俯視 / 等角，聚焦風箏結構本體並預留上方 L 向量空間）
+    // 計算實際可用視區比例（考慮頂部列、底部抽屜與窄螢幕直向高寬比）
+    const usableH = Math.max(this.viewportH - this.safeInsets.top - this.safeInsets.bottom, this.viewportH * 0.35);
+    const usableW = Math.max(this.viewportW - this.safeInsets.left - this.safeInsets.right, this.viewportW * 0.45);
+    const usableHRatio = usableH / Math.max(this.viewportH, 1);
+    const usableWRatio = usableW / Math.max(this.viewportW, 1);
+    const portraitBoost = this.aspect < 0.85 ? (0.85 / Math.max(this.aspect, 0.35)) : 1.0;
+
+    // 1. 幾何分析視角（正視 / 側視 / 俯視 / 等角，依實際可用區域縮放確保模型完整不被遮擋）
     if (viewMode === 'analysis') {
-      const dist = span * 2.65;
-      const halfH = span * 1.28;
+      const dist = (span * 2.55 * Math.min(portraitBoost, 1.75)) / Math.max(usableHRatio, 0.48);
+      const halfH = (span * 1.15 * Math.min(portraitBoost, 1.5)) / Math.max(usableHRatio, 0.48);
       let camPos;
       if (analysisSubView === 'front') {
         // 正視（由迎風上游正對機鼻，清楚觀察 V 型上反角 / 倒 V 下反角）
@@ -504,33 +554,34 @@ export class KiteSceneManager {
 
     // 2. 近距離追蹤視角（以風箏為中心；設定合理起始距離，之後不強制重設）
     if (viewMode === 'follow' || isInspect) {
-      const dist = isInspect ? span * 2.45 : Math.max(span * 2.85, 1.8);
+      const baseDist = isInspect ? span * 2.45 : Math.max(span * 2.75, 1.7);
+      const dist = (baseDist * Math.min(portraitBoost, 1.55)) / Math.max(usableHRatio, 0.55);
       const camPos = new THREE.Vector3(
         center.x + (rightX * 0.82 - windX * 0.45) * dist,
         isInspect ? center.y + span * 0.55 : Math.max(0.5, center.y + dist * 0.25),
         center.z + (rightZ * 0.82 - windZ * 0.45) * dist
       );
-      this._applyCameraFrame(center, camPos, span * 1.0);
+      this._applyCameraFrame(center, camPos, (span * 1.0) / Math.max(usableHRatio, 0.55));
       return;
     }
 
-    // 3. 全景觀察視角（飛行模式：自動取景涵蓋放飛者、完整風箏線、風箏與主要向量，並預留底部面板空間）
+    // 3. 全景觀察視角（飛行模式：依實際可用視區自動取景，涵蓋放飛者、完整風箏線、風箏與主要向量）
     const pMinY = 0;
-    const pMaxY = Math.max(kitePos.y + span * 1.6, 3.0);
+    const pMaxY = Math.max(kitePos.y + span * 1.5, 3.0);
     const horizSpan = Math.max(Math.hypot(kitePos.x, kitePos.z), 4.0);
     const vertSpan = pMaxY - pMinY;
 
-    // 略微將觀察中心向下偏移，使放飛者與地面羅盤完整出現在底部面板上方且頂部升力箭頭不裁切
-    const midX = kitePos.x * 0.48;
-    const midZ = kitePos.z * 0.48;
-    const midY = pMinY + vertSpan * 0.36;
+    const midX = kitePos.x * 0.50;
+    const midZ = kitePos.z * 0.50;
+    const midY = pMinY + vertSpan * 0.46;
     const target = new THREE.Vector3(midX, midY, midZ);
 
     const vFovRad = (this.perspCamera.fov * Math.PI) / 180;
     const hFovRad = 2 * Math.atan(Math.tan(vFovRad * 0.5) * this.aspect);
-    // 預留底部控制列約 28% 畫面高度與上下邊距
-    const distForVert = (vertSpan * 0.84) / Math.tan(vFovRad * 0.5);
-    const distForHoriz = (horizSpan * 0.72) / Math.tan(hFovRad * 0.5);
+    const effVFovHalf = Math.atan(Math.tan(vFovRad * 0.5) * Math.max(usableHRatio, 0.45));
+    const effHFovHalf = Math.atan(Math.tan(hFovRad * 0.5) * Math.max(usableWRatio, 0.55));
+    const distForVert = (vertSpan * 0.68) / Math.tan(effVFovHalf);
+    const distForHoriz = (horizSpan * 0.66) / Math.tan(effHFovHalf);
     const dist = Math.max(distForVert, distForHoriz, 9.5);
 
     const camPos = new THREE.Vector3(
@@ -538,7 +589,7 @@ export class KiteSceneManager {
       Math.max(2.2, midY + dist * 0.14),
       midZ + rightZ * dist * 0.94 - windZ * dist * 0.28
     );
-    this._applyCameraFrame(target, camPos, Math.max(vertSpan * 0.75, horizSpan * 0.45));
+    this._applyCameraFrame(target, camPos, Math.max(vertSpan * 0.72, horizSpan * 0.45) / Math.max(usableHRatio, 0.5));
   }
 
   /**
@@ -571,11 +622,12 @@ export class KiteSceneManager {
   }
 
   resize(width, height) {
-    this.aspect = width / Math.max(height, 1);
+    this.viewportW = Math.max(width, 1);
+    this.viewportH = Math.max(height, 1);
+    this.aspect = this.viewportW / this.viewportH;
     this.perspCamera.aspect = this.aspect;
-    this.perspCamera.updateProjectionMatrix();
     this._updateOrthoFrustum();
-    this.renderer.setSize(width, height);
+    this.renderer.setSize(this.viewportW, this.viewportH);
   }
 
   render() {

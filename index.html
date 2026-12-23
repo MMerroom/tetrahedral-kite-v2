@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>貝爾正四面體風箏模擬器｜V2.1 Preview・達文西之眼</title>
+  <title>貝爾正四面體風箏模擬器｜V2.1.1 Preview・達文西之眼</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><polygon points='32,6 6,56 58,56' fill='%230369a1'/></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -19,48 +19,141 @@
   <svg id="label-leaders"></svg>
   <div id="label-layer"></div>
 
-  <!-- 左上角導覽、模式切換與視角控制 -->
-  <header class="absolute z-20 flex flex-col items-start gap-1.5 pointer-events-none" style="top: calc(0.5rem + var(--sat)); left: calc(0.5rem + var(--sal));">
+  <!-- 沉浸式觀察退出按鈕（僅沉浸模式顯示） -->
+  <button id="btn-exit-immersive" class="hidden fixed z-40 glass-panel px-3 py-1.5 rounded-full text-xs font-bold text-slate-800 items-center gap-1.5 shadow-md" style="top: calc(10px + var(--sat)); right: calc(10px + var(--sar));">
+    <i class="fa-solid fa-compress text-sky-700"></i> 退出沉浸
+  </button>
+
+  <!-- =========================================================
+       MOBILE TOP BAR + 1-LINE SUMMARY (< 768px, Mobile First)
+       ========================================================= -->
+  <div id="mobile-top-chrome" class="ui-chrome mobile-only flex flex-col gap-1">
+    <!-- Row 1: 精簡標題 + 模式切換 + 可展開工具鈕 -->
+    <div class="glass-panel ui-guard pointer-events-auto rounded-2xl px-2 py-1 flex items-center justify-between gap-1.5">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <div class="w-5 h-5 rounded-lg bg-gradient-to-tr from-slate-700 to-sky-600 flex items-center justify-center text-white flex-shrink-0">
+          <i class="fa-solid fa-shapes text-[10px]"></i>
+        </div>
+        <div class="leading-tight min-w-0">
+          <div class="font-bold text-[11px] truncate">貝爾風箏</div>
+          <div class="text-[8.5px] text-sky-800 font-semibold whitespace-nowrap">V2.1.1 Preview</div>
+        </div>
+      </div>
+
+      <!-- 模式切換 -->
+      <div class="inline-flex rounded-xl bg-slate-200/80 p-0.5 text-[10px] font-semibold flex-shrink-0">
+        <button id="mob-mode-inspect" class="px-2 py-1 rounded-lg bg-sky-700 text-white whitespace-nowrap">幾何觀察</button>
+        <button id="mob-mode-flight" class="px-2 py-1 rounded-lg text-slate-700 whitespace-nowrap">飛行模擬</button>
+      </div>
+
+      <!-- 視角與顯示選項展開按鈕 -->
+      <button id="btn-mob-tools" class="glass-btn px-2 py-1 rounded-xl bg-white border border-slate-300 text-[10px] font-semibold text-slate-700 flex items-center gap-1 flex-shrink-0 whitespace-nowrap" title="視角、顯示疊層與模型設定">
+        <i class="fa-solid fa-sliders text-sky-700"></i><span>視角</span>
+      </button>
+    </div>
+
+    <!-- Row 2: 單行核心數據摘要膠囊（不佔用三維視野） -->
+    <div class="flex items-center justify-center pointer-events-none">
+      <div id="mob-mini-hud" class="glass-panel ui-guard pointer-events-auto rounded-full px-3 py-0.5 text-[10.5px] font-semibold text-slate-700 flex items-center gap-2 whitespace-nowrap max-w-full overflow-hidden">
+        <span id="mob-status-dot" class="w-2 h-2 rounded-full bg-sky-600 flex-shrink-0"></span>
+        <span id="mob-summary-text" class="truncate">風速 5.5 m/s ｜ 攻角 25.0°</span>
+      </div>
+    </div>
+
+    <!-- 可展開之手機視角與顯示選項 Popover（預設關閉） -->
+    <div id="mob-tools-popover" class="hidden glass-panel ui-guard pointer-events-auto rounded-2xl p-2.5 space-y-2 text-[11px] max-h-[60dvh] dock-scroll">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-1">
+        <span class="font-bold text-slate-800">視角與顯示設定</span>
+        <button id="btn-close-mob-tools" class="text-slate-500 hover:text-slate-800 px-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1 text-[10.5px]">
+        <button class="mob-view-btn py-1 rounded-lg bg-sky-100 text-sky-900 font-semibold" data-view="overview">全景觀察</button>
+        <button class="mob-view-btn py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium" data-view="follow">近距追蹤</button>
+        <button class="mob-view-btn py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium" data-view="analysis">幾何分析</button>
+      </div>
+
+      <div id="mob-analysis-subbar" class="hidden space-y-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200 text-[10px]">
+        <div class="grid grid-cols-4 gap-1">
+          <button class="mob-sub-btn py-1 rounded bg-white text-slate-700 font-semibold border border-slate-200" data-sub="front">正視</button>
+          <button class="mob-sub-btn py-1 rounded bg-white text-slate-700 font-semibold border border-slate-200" data-sub="side">側視</button>
+          <button class="mob-sub-btn py-1 rounded bg-white text-slate-700 font-semibold border border-slate-200" data-sub="top">俯視</button>
+          <button class="mob-sub-btn py-1 rounded bg-sky-700 text-white font-semibold" data-sub="iso">等角</button>
+        </div>
+        <label class="flex items-center justify-between px-1">
+          <span>正交投影（無透視變形）</span>
+          <input type="checkbox" id="mob-chk-ortho" class="w-3.5 h-3.5 accent-sky-700" />
+        </label>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 text-[10.5px] text-slate-700">
+        <label class="flex items-center gap-1.5"><input type="checkbox" class="mob-flag w-3.5 h-3.5 accent-sky-700" data-flag="showForces"> 四力 (L/D/W/T)</label>
+        <label class="flex items-center gap-1.5"><input type="checkbox" class="mob-flag w-3.5 h-3.5 accent-sky-700" data-flag="showMarkers" checked> CG/CP/繫點</label>
+        <label class="flex items-center gap-1.5"><input type="checkbox" class="mob-flag w-3.5 h-3.5 accent-sky-700" data-flag="showWindArrow"> 環境風 V_w</label>
+        <label class="flex items-center gap-1.5"><input type="checkbox" class="mob-flag w-3.5 h-3.5 accent-sky-700" data-flag="showRelWindArrow"> 相對氣流 V_rel</label>
+        <label class="flex items-center gap-1.5"><input type="checkbox" class="mob-flag w-3.5 h-3.5 accent-sky-700" data-flag="showNormals"> 翼面法向量</label>
+        <label class="flex items-center gap-1.5"><input type="checkbox" class="mob-flag w-3.5 h-3.5 accent-sky-700" data-flag="showStreamlines"> 有向氣流線</label>
+        <label class="flex items-center gap-1.5"><input type="checkbox" class="mob-flag w-3.5 h-3.5 accent-sky-700" data-flag="showElevationGuide" checked> 高度/仰角線</label>
+        <label class="flex items-center gap-1.5"><input type="checkbox" class="mob-flag w-3.5 h-3.5 accent-sky-700" data-flag="showLabels" checked> 符號標籤</label>
+      </div>
+
+      <div class="ctrl-row pt-1 border-t border-slate-200">
+        <div class="ctrl-head">
+          <span class="ctrl-label">向量倍率（純視覺）</span>
+          <div class="flex items-center gap-2">
+            <label class="text-[10px] flex items-center gap-1"><input type="checkbox" id="mob-chk-auto-vec" checked class="w-3 h-3 accent-sky-700">自動</label>
+            <span id="mob-label-vec-scale" class="ctrl-val">1.0×</span>
+          </div>
+        </div>
+        <input id="mob-slider-vec-scale" type="range" min="0.3" max="2.5" step="0.1" value="1.0" />
+      </div>
+
+      <div class="grid grid-cols-3 gap-1 pt-1 border-t border-slate-200 text-[10px]">
+        <button id="mob-btn-compare" class="py-1.5 rounded-lg bg-indigo-50 text-indigo-800 font-semibold"><i class="fa-solid fa-code-compare"></i> 變因比較</button>
+        <button id="mob-btn-assumptions" class="py-1.5 rounded-lg bg-amber-50 text-amber-900 font-semibold"><i class="fa-solid fa-flask"></i> 模型假設</button>
+        <button id="mob-btn-audio" class="py-1.5 rounded-lg bg-slate-100 text-slate-700 font-semibold"><i class="fa-solid fa-volume-xmark" id="mob-audio-icon"></i> 風聲</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile 浮動鏡頭快捷圓鈕（聚焦／重設／沉浸，緊貼右側不遮蔽風箏） -->
+  <div id="mobile-cam-fab" class="ui-chrome ui-guard mobile-only fixed z-24 flex flex-col gap-1.5" style="right: calc(8px + var(--sar)); bottom: calc(var(--mobile-tabbar-h) + var(--sab) + 12px);">
+    <button id="btn-mob-focus" class="glass-panel glass-btn w-8 h-8 rounded-full flex items-center justify-center text-sky-800 text-xs" title="聚焦風箏"><i class="fa-solid fa-crosshairs"></i></button>
+    <button id="btn-mob-reset" class="glass-panel glass-btn w-8 h-8 rounded-full flex items-center justify-center text-slate-700 text-xs" title="重設視角"><i class="fa-solid fa-rotate-left"></i></button>
+    <button id="btn-mob-immersive" class="glass-panel glass-btn w-8 h-8 rounded-full flex items-center justify-center text-slate-700 text-xs" title="沉浸式觀察"><i class="fa-solid fa-expand"></i></button>
+  </div>
+
+  <!-- =========================================================
+       DESKTOP LEFT HEADER + CONTROLS (>= 768px, Preserved!)
+       ========================================================= -->
+  <header id="desktop-left-panel" class="ui-chrome ui-guard desktop-only flex absolute z-20 flex-col items-start gap-1.5 pointer-events-none" style="top: calc(0.5rem + var(--sat)); left: calc(0.5rem + var(--sal));">
     <div class="glass-panel pointer-events-auto px-3 py-1.5 rounded-2xl flex items-center gap-2">
       <div class="w-6 h-6 rounded-xl bg-gradient-to-tr from-slate-700 to-sky-600 flex items-center justify-center text-white shadow-sm flex-shrink-0">
         <i class="fa-solid fa-shapes text-xs"></i>
       </div>
       <div>
-        <h1 class="font-bold text-xs flex items-center gap-1.5">
-          貝爾正四面體風箏模擬器
-        </h1>
-        <p class="text-[9px] text-sky-800 font-semibold">V2.1 Preview｜達文西之眼</p>
+        <h1 class="font-bold text-xs">貝爾正四面體風箏模擬器</h1>
+        <p class="text-[9px] text-sky-800 font-semibold">V2.1.1 Preview｜達文西之眼</p>
       </div>
     </div>
 
-    <div class="glass-panel pointer-events-auto p-1.5 rounded-2xl flex flex-col gap-1.5 w-40 sm:w-52">
-      <!-- 靜態風洞分析 vs 6-DOF 動態飛行模擬 -->
+    <div class="glass-panel pointer-events-auto p-1.5 rounded-2xl flex flex-col gap-1.5 w-52">
       <div class="grid grid-cols-2 gap-1">
-        <button id="btn-mode-inspect" class="glass-btn px-1.5 py-1.5 rounded-xl text-[10px] font-semibold flex items-center justify-center gap-1 bg-sky-700 text-white shadow-sm" title="固定姿態之靜態風洞分析">
+        <button id="btn-mode-inspect" class="glass-btn px-1.5 py-1.5 rounded-xl text-[10px] font-semibold flex items-center justify-center gap-1 bg-sky-700 text-white shadow-sm">
           <i class="fa-solid fa-cube"></i> 幾何觀察
         </button>
-        <button id="btn-mode-flight" class="glass-btn px-1.5 py-1.5 rounded-xl text-[10px] font-semibold flex items-center justify-center gap-1 text-slate-700 hover:bg-white/70" title="240 Hz RK4 即時剛體動力學積分">
+        <button id="btn-mode-flight" class="glass-btn px-1.5 py-1.5 rounded-xl text-[10px] font-semibold flex items-center justify-center gap-1 text-slate-700 hover:bg-white/70">
           <i class="fa-solid fa-wind"></i> 飛行模擬
         </button>
       </div>
 
-      <!-- 手機端可收合詳細視角與疊層選項，避免與右上儀表重疊 -->
-      <button id="btn-toggle-left" class="sm:hidden text-[9px] text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg py-0.5 px-2 flex items-center justify-between">
-        <span>視角與顯示選項</span>
-        <i class="fa-solid fa-chevron-down" id="left-chevron"></i>
-      </button>
-
-      <div id="left-panel-body" class="flex flex-col gap-1.5">
-
-      <!-- 三種重新定義之觀察視角 -->
       <div class="space-y-1 pt-1 border-t border-slate-200/80">
         <div class="grid grid-cols-3 gap-0.5 text-[10px]">
-          <button id="btn-view-overview" class="glass-btn py-1 rounded-lg bg-sky-100 text-sky-900 font-semibold" title="自動取景：放飛者、完整風箏線、風箏與四力向量">全景觀察</button>
-          <button id="btn-view-follow" class="glass-btn py-1 rounded-lg text-slate-600 hover:bg-white/70 font-medium" title="以風箏為追蹤中心，保留使用者自由縮放與旋轉">近距追蹤</button>
-          <button id="btn-view-analysis" class="glass-btn py-1 rounded-lg text-slate-600 hover:bg-white/70 font-medium" title="正視／側視／俯視／等角與正交投影結構分析">幾何分析</button>
+          <button id="btn-view-overview" class="glass-btn py-1 rounded-lg bg-sky-100 text-sky-900 font-semibold">全景觀察</button>
+          <button id="btn-view-follow" class="glass-btn py-1 rounded-lg text-slate-600 hover:bg-white/70 font-medium">近距追蹤</button>
+          <button id="btn-view-analysis" class="glass-btn py-1 rounded-lg text-slate-600 hover:bg-white/70 font-medium">幾何分析</button>
         </div>
 
-        <!-- 幾何分析子視圖與正交投影切換（僅於幾何分析或手動開啟時展開） -->
         <div id="analysis-subbar" class="hidden space-y-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200 text-[9px]">
           <div class="grid grid-cols-4 gap-0.5">
             <button class="analysis-sub-btn py-0.5 rounded bg-white text-slate-700 font-semibold border border-slate-200" data-sub="front">正視</button>
@@ -74,18 +167,13 @@
           </label>
         </div>
 
-        <!-- 聚焦風箏 / 重設視角（不影響物理狀態） -->
-        <div class="grid grid-cols-2 gap-1 text-[9px]">
-          <button id="btn-focus-kite" class="glass-btn py-0.5 px-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium">
-            <i class="fa-solid fa-crosshairs text-sky-700"></i> 聚焦風箏
-          </button>
-          <button id="btn-reset-camera" class="glass-btn py-0.5 px-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium">
-            <i class="fa-solid fa-rotate-left text-slate-500"></i> 重設視角
-          </button>
+        <div class="grid grid-cols-3 gap-1 text-[9px]">
+          <button id="btn-focus-kite" class="glass-btn py-0.5 px-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"><i class="fa-solid fa-crosshairs text-sky-700"></i> 聚焦</button>
+          <button id="btn-reset-camera" class="glass-btn py-0.5 px-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"><i class="fa-solid fa-rotate-left text-slate-500"></i> 重設</button>
+          <button id="btn-desktop-immersive" class="glass-btn py-0.5 px-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"><i class="fa-solid fa-expand text-slate-500"></i> 沉浸</button>
         </div>
       </div>
 
-      <!-- 顯示疊層開關 -->
       <div class="grid grid-cols-2 gap-x-1 gap-y-0.5 px-1 pt-1 border-t border-slate-200/80 text-[10px] text-slate-700">
         <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chk-forces" class="w-3 h-3 accent-sky-700"> 四力(L/D/W/T)</label>
         <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chk-markers" checked class="w-3 h-3 accent-sky-700"> CG/CP/繫點</label>
@@ -97,7 +185,6 @@
         <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chk-labels" checked class="w-3 h-3 accent-sky-700"> 符號標籤</label>
       </div>
 
-      <!-- 向量顯示倍率（純視覺縮放，四力統一線性比例尺） -->
       <div class="pt-1 border-t border-slate-200/80 space-y-0.5 text-[9px] text-slate-600 px-0.5">
         <div class="flex items-center justify-between">
           <span class="font-semibold">向量倍率(純視覺)</span>
@@ -121,83 +208,55 @@
           <i class="fa-solid fa-flask"></i> 模型與判準
         </button>
       </div>
-      </div>
     </div>
   </header>
 
-  <!-- 右上角物理遙測儀表板（含高度基準、殘差、精確零值與符號圖例） -->
-  <aside id="telemetry-hud" class="absolute z-20 glass-panel p-2 rounded-2xl w-44 sm:w-60 text-[10px] space-y-1 pointer-events-auto" style="top: calc(0.5rem + var(--sat)); right: calc(0.5rem + var(--sar));">
+  <!-- =========================================================
+       DESKTOP RIGHT TELEMETRY HUD (>= 768px Only — Hidden on Phone!)
+       ========================================================= -->
+  <aside id="telemetry-hud" class="ui-chrome ui-guard desktop-only absolute z-20 glass-panel p-2 rounded-2xl w-60 text-[10px] space-y-1 pointer-events-auto" style="top: calc(0.5rem + var(--sat)); right: calc(0.5rem + var(--sar));">
     <div class="flex justify-between items-center border-b border-slate-200/80 pb-0.5">
       <span class="font-bold text-slate-700 flex items-center gap-1 text-[11px]">
         <i class="fa-solid fa-gauge-high text-sky-700"></i> 物理遙測 (SI)
       </span>
-      <span id="hud-status-badge" class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-sky-100 text-sky-900 truncate max-w-[105px]" title="穩定平衡滯空判準：高度>0.05m、線張緊、|ω|<0.08 rad/s、|ΣF|/W<1%、|Στ|/(W·c)<1%">靜態風洞分析</span>
+      <span id="hud-status-badge" class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-sky-100 text-sky-900 truncate max-w-[105px]">靜態風洞分析</span>
     </div>
 
-    <!-- 高度與兩大獨立角度 -->
     <div class="grid grid-cols-3 gap-1 bg-slate-100/80 rounded-xl p-1 border border-slate-200/70 text-center">
-      <div title="風箏最低頂點離地高度 (y=0 基準)">
+      <div>
         <span class="text-[8px] text-slate-500 block">離地高(最低點)</span>
-        <span id="hud-alt" class="font-bold text-slate-800 text-[11px]">0</span><span class="text-[8px] text-slate-500">m</span>
+        <span class="hud-alt font-bold text-slate-800 text-[11px]">0</span><span class="text-[8px] text-slate-500">m</span>
       </div>
-      <div title="機體龍骨軸相對平均相對氣流之攻角 α">
+      <div>
         <span class="text-[8px] text-slate-500 block">機體攻角 α</span>
-        <span id="hud-aoa" class="font-bold text-sky-800 text-[11px]">25.0</span><span class="text-[8px] text-slate-500">°</span>
+        <span class="hud-aoa font-bold text-sky-800 text-[11px]">25.0</span><span class="text-[8px] text-slate-500">°</span>
       </div>
-      <div title="放飛者持線點(y=1m)至繫線點之連線仰角 θ">
+      <div>
         <span class="text-[8px] text-slate-500 block">線仰角 θ</span>
-        <span id="hud-elev" class="font-bold text-indigo-800 text-[11px]">--</span><span class="text-[8px] text-slate-500">°</span>
+        <span class="hud-elev font-bold text-indigo-800 text-[11px]">--</span><span class="text-[8px] text-slate-500">°</span>
       </div>
     </div>
 
-    <!-- 四力即時讀數（與 3D 符號一致） -->
     <div class="grid grid-cols-2 gap-x-2 gap-y-0.5 px-0.5">
-      <div class="flex justify-between"><span class="text-emerald-700 font-semibold">L 升力</span><span class="font-bold"><span id="hud-lift">0</span> N</span></div>
-      <div class="flex justify-between"><span class="text-rose-700 font-semibold">D 阻力</span><span class="font-bold"><span id="hud-drag">0</span> N</span></div>
-      <div class="flex justify-between"><span class="text-amber-700 font-semibold">W 重力</span><span class="font-bold"><span id="hud-weight">0</span> N</span></div>
-      <div class="flex justify-between"><span class="text-sky-700 font-semibold">T 線張力</span><span class="font-bold"><span id="hud-tension">0</span> N</span></div>
+      <div class="flex justify-between"><span class="text-emerald-700 font-semibold">L 升力</span><span class="font-bold"><span class="hud-lift">0</span> N</span></div>
+      <div class="flex justify-between"><span class="text-rose-700 font-semibold">D 阻力</span><span class="font-bold"><span class="hud-drag">0</span> N</span></div>
+      <div class="flex justify-between"><span class="text-amber-700 font-semibold">W 重力</span><span class="font-bold"><span class="hud-weight">0</span> N</span></div>
+      <div class="flex justify-between"><span class="text-sky-700 font-semibold">T 線張力</span><span class="font-bold"><span class="hud-tension">0</span> N</span></div>
     </div>
 
-    <!-- 合力、合力矩與平衡殘差（區分真零值 0 與科學記號微小殘差） -->
     <div class="p-1 rounded-xl bg-slate-100/75 border border-slate-200/70 space-y-0.5 text-[9px]">
-      <div class="flex justify-between">
-        <span class="text-slate-600">合力 |ΣF| (殘差)</span>
-        <span class="font-semibold text-slate-800"><span id="hud-net-force">0</span> N (<span id="hud-force-res">0%</span>)</span>
-      </div>
-      <div class="flex justify-between">
-        <span class="text-slate-600">合力矩 |Στ| (殘差)</span>
-        <span class="font-semibold text-slate-800"><span id="hud-torque">0</span> N·m (<span id="hud-torque-res">0%</span>)</span>
-      </div>
-      <div class="flex justify-between">
-        <span class="text-slate-600">升重比 L/W · 升阻比 L/D</span>
-        <span class="font-semibold text-slate-800"><span id="hud-lw">0</span> · <span id="hud-ld">0</span></span>
-      </div>
-      <div class="flex justify-between">
-        <span class="text-slate-600">俯仰 / 偏航 / 滾轉</span>
-        <span id="hud-euler" class="font-semibold text-slate-700">0° / 0° / 0°</span>
-      </div>
-      <div class="flex justify-between">
-        <span class="text-slate-600">角速度 |ω| · 尾流遮蔽</span>
-        <span class="font-semibold text-slate-700"><span id="hud-omega">0</span> rad/s · <span id="hud-wake" class="text-amber-800">0%</span></span>
-      </div>
-      <!-- 高度基準與彈性直線繫線透明明細（直接釐清 6.80 m vs 6.88 m） -->
-      <div id="hud-height-breakdown" class="pt-0.5 mt-0.5 border-t border-slate-200/80 text-[8.5px] text-slate-600 space-y-0.5">
-        <div class="flex justify-between">
-          <span>持線 1.00m｜繫點 y_b / CG</span>
-          <span class="font-semibold text-slate-700"><span id="hud-bridle-y">--</span> / <span id="hud-cg-y">--</span> m</span>
-        </div>
-        <div class="flex justify-between">
-          <span>直線繫線實距 d (伸長 ΔL)</span>
-          <span class="font-semibold text-slate-700"><span id="hud-tether-dist">--</span> m (<span id="hud-tether-stretch">+0</span>m)</span>
-        </div>
-        <div class="flex justify-between">
-          <span>迎風投影 / 自動計重總質量</span>
-          <span class="font-semibold text-slate-700"><span id="hud-proj">0</span>m² · <span id="hud-mass">0</span>g</span>
-        </div>
+      <div class="flex justify-between"><span class="text-slate-600">合力 |ΣF| (殘差)</span><span class="font-semibold text-slate-800"><span class="hud-net-force">0</span> N (<span class="hud-force-res">0%</span>)</span></div>
+      <div class="flex justify-between"><span class="text-slate-600">合力矩 |Στ| (殘差)</span><span class="font-semibold text-slate-800"><span class="hud-torque">0</span> N·m (<span class="hud-torque-res">0%</span>)</span></div>
+      <div class="flex justify-between"><span class="text-slate-600">升重比 L/W · 升阻比 L/D</span><span class="font-semibold text-slate-800"><span class="hud-lw">0</span> · <span class="hud-ld">0</span></span></div>
+      <div class="flex justify-between"><span class="text-slate-600">俯仰 / 偏航 / 滾轉</span><span class="hud-euler font-semibold text-slate-700">0° / 0° / 0°</span></div>
+      <div class="flex justify-between"><span class="text-slate-600">角速度 |ω| · 尾流遮蔽</span><span class="font-semibold text-slate-700"><span class="hud-omega">0</span> rad/s · <span class="hud-wake text-amber-800">0%</span></span></div>
+      <div class="pt-0.5 mt-0.5 border-t border-slate-200/80 text-[8.5px] text-slate-600 space-y-0.5">
+        <div class="flex justify-between"><span>持線 1.00m｜繫點 y_b / CG</span><span class="font-semibold text-slate-700"><span class="hud-bridle-y">--</span> / <span class="hud-cg-y">--</span> m</span></div>
+        <div class="flex justify-between"><span>直線繫線實距 d (伸長 ΔL)</span><span class="font-semibold text-slate-700"><span class="hud-tether-dist">--</span> m (<span class="hud-tether-stretch">+0</span>m)</span></div>
+        <div class="flex justify-between"><span>迎風投影 / 自動計重總質量</span><span class="font-semibold text-slate-700"><span class="hud-proj">0</span>m² · <span class="hud-mass">0</span>g</span></div>
       </div>
     </div>
 
-    <!-- 精簡符號圖例（對應 3D 固定像素短符號標籤） -->
     <div class="text-[8px] text-slate-500 leading-tight px-0.5 flex flex-wrap gap-x-1.5 gap-y-0.5">
       <span><b class="text-emerald-700">L</b>升力</span>
       <span><b class="text-rose-700">D</b>阻力</span>
@@ -211,169 +270,235 @@
     </div>
   </aside>
 
-  <!-- 底部浮動控制塢 -->
-  <div class="bottom-dock-container z-20 flex justify-center pointer-events-none">
-    <div class="glass-panel pointer-events-auto rounded-2xl px-2.5 py-2 w-full space-y-1.5 max-h-[42dvh] flex flex-col">
+  <!-- =========================================================
+       UNIFIED BOTTOM SHEET (Mobile) / FLOATING DOCK (Desktop)
+       ========================================================= -->
+  <div id="bottom-shell" class="ui-chrome ui-guard sheet-closed">
+    <div id="bottom-shell-card" class="glass-panel pointer-events-auto px-3 py-2 w-full flex flex-col gap-1.5">
 
-      <div class="flex items-center justify-between gap-1 border-b border-slate-200/80 pb-1 flex-shrink-0">
+      <!-- Mobile Bottom Sheet 拖曳握把與標題列（僅手機顯示） -->
+      <div id="sheet-drag-handle" class="mobile-only flex flex-col items-center gap-1 pb-1 border-b border-slate-200/80 cursor-grab touch-none flex-shrink-0">
+        <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+        <div class="w-full flex items-center justify-between text-xs">
+          <span id="sheet-title" class="font-bold text-slate-800">風場與姿態</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-sheet-expand" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600" title="切換抽屜高度"><i class="fa-solid fa-up-down"></i></button>
+            <button id="btn-sheet-close" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center" title="關閉抽屜"><i class="fa-solid fa-xmark text-xs"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop 分頁列（僅桌面版顯示，維持既有配置） -->
+      <div class="desktop-only flex items-center justify-between gap-1 border-b border-slate-200/80 pb-1 flex-shrink-0">
         <div class="inline-flex rounded-xl bg-slate-200/80 p-0.5 text-[11px] font-semibold gap-0.5" id="dock-tabs">
-          <button class="dock-tab px-2 py-0.5 rounded-lg tab-btn-active" data-tab="flight">風場與姿態</button>
-          <button class="dock-tab px-2 py-0.5 rounded-lg tab-btn-idle" data-tab="structure">結構與繫線</button>
-          <button class="dock-tab px-2 py-0.5 rounded-lg tab-btn-idle" data-tab="material">材料與尺度</button>
-          <button class="dock-tab px-2 py-0.5 rounded-lg tab-btn-idle" data-tab="stability">擾動測試</button>
+          <button class="dock-tab px-2.5 py-0.5 rounded-lg tab-btn-active" data-tab="flight">風場與姿態</button>
+          <button class="dock-tab px-2.5 py-0.5 rounded-lg tab-btn-idle" data-tab="structure">結構與繫線</button>
+          <button class="dock-tab px-2.5 py-0.5 rounded-lg tab-btn-idle" data-tab="material">材料與尺度</button>
+          <button class="dock-tab px-2.5 py-0.5 rounded-lg tab-btn-idle" data-tab="stability">擾動測試</button>
         </div>
         <button id="btn-toggle-dock" class="text-[10px] px-2 py-0.5 rounded-lg bg-white/80 border border-slate-200 text-slate-600 hover:bg-slate-100" title="收合或展開控制列">
           <i class="fa-solid fa-chevron-down" id="dock-chevron"></i>
         </button>
       </div>
 
-      <div id="dock-body" class="dock-scroll overflow-y-auto space-y-1.5 text-[11px]">
+      <!-- 獨立捲動內容區（與桌面共用同一套控制項與狀態） -->
+      <div id="dock-body" class="dock-scroll space-y-2 text-[11px] pb-1">
 
         <!-- TAB 1: 風場與姿態 -->
-        <div id="tab-flight" class="space-y-1.5">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-slate-100/80 rounded-xl p-1.5 border border-slate-200/70">
-            <div class="flex items-center gap-1.5">
-              <span class="text-[10px] font-medium text-slate-600 whitespace-nowrap">風速:</span>
-              <input id="slider-wind" type="range" min="0" max="15" step="0.2" value="5.5" class="flex-1 cursor-pointer" />
-              <span id="label-wind" class="text-[10px] font-bold text-sky-800 w-11 text-right">5.5m/s</span>
+        <div id="tab-flight" class="space-y-2">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2 bg-slate-100/80 rounded-xl p-2 border border-slate-200/70">
+            <div class="ctrl-row">
+              <div class="ctrl-head">
+                <span class="ctrl-label">環境風速</span>
+                <span id="label-wind" class="ctrl-val">5.5 m/s</span>
+              </div>
+              <input id="slider-wind" type="range" min="0" max="15" step="0.2" value="5.5" />
             </div>
-            <div class="flex items-center gap-1.5">
-              <span class="text-[10px] font-medium text-slate-600 whitespace-nowrap" title="0° 沿 +Z 吹；俯視順時針為正，90° 沿 +X，180° 沿 -Z">風向:</span>
-              <input id="slider-wind-dir" type="range" min="0" max="360" step="5" value="0" class="flex-1 cursor-pointer" />
-              <span id="label-wind-dir" class="text-[10px] font-bold text-sky-800 w-8 text-right">0°</span>
-              <button id="btn-reverse-wind" class="px-1.5 py-0.5 rounded bg-white border border-sky-300 text-sky-800 text-[9px] font-bold hover:bg-sky-50" title="將環境風向精確反轉 180°">反轉</button>
+
+            <div class="ctrl-row">
+              <div class="ctrl-head">
+                <span class="ctrl-label" title="0°=+Z，俯視順時針為正">環境風向</span>
+                <div class="flex items-center gap-1.5">
+                  <span id="label-wind-dir" class="ctrl-val">0°</span>
+                  <button id="btn-reverse-wind" class="px-1.5 py-0.5 rounded bg-white border border-sky-300 text-sky-800 text-[10px] font-bold whitespace-nowrap">反轉 180°</button>
+                </div>
+              </div>
+              <input id="slider-wind-dir" type="range" min="0" max="360" step="5" value="0" />
             </div>
-            <div class="flex items-center gap-1.5">
-              <span class="text-[10px] font-medium text-slate-600 whitespace-nowrap">線長 L₀:</span>
-              <input id="slider-line-length" type="range" min="4" max="45" step="1" value="20" class="flex-1 cursor-pointer" />
-              <span id="label-line-length" class="text-[10px] font-bold text-sky-800 w-8 text-right">20m</span>
+
+            <div class="ctrl-row">
+              <div class="ctrl-head">
+                <span class="ctrl-label">風箏線長 L₀</span>
+                <span id="label-line-length" class="ctrl-val">20 m</span>
+              </div>
+              <input id="slider-line-length" type="range" min="4" max="45" step="1" value="20" />
             </div>
           </div>
 
-          <!-- 觀察模式姿態調控 -->
-          <div id="inspect-attitude-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-50/90 rounded-xl p-1.5 border border-slate-200/70">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] text-slate-600">俯仰:</span>
-              <input id="slider-pitch" type="range" min="-35" max="75" step="1" value="25" class="flex-1" />
-              <span id="label-pitch" class="text-[10px] font-bold text-sky-800 w-7 text-right">25°</span>
+          <!-- 觀察模式姿態調控（不擠壓直排） -->
+          <div id="inspect-attitude-bar" class="grid grid-cols-2 md:grid-cols-4 gap-2 bg-slate-50/90 rounded-xl p-2 border border-slate-200/70">
+            <div class="ctrl-row">
+              <div class="ctrl-head"><span class="ctrl-label">俯仰角</span><span id="label-pitch" class="ctrl-val">25°</span></div>
+              <input id="slider-pitch" type="range" min="-35" max="75" step="1" value="25" />
             </div>
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] text-slate-600">偏航:</span>
-              <input id="slider-yaw" type="range" min="-45" max="45" step="1" value="0" class="flex-1" />
-              <span id="label-yaw" class="text-[10px] font-bold text-sky-800 w-7 text-right">0°</span>
+            <div class="ctrl-row">
+              <div class="ctrl-head"><span class="ctrl-label">偏航角</span><span id="label-yaw" class="ctrl-val">0°</span></div>
+              <input id="slider-yaw" type="range" min="-45" max="45" step="1" value="0" />
             </div>
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] text-slate-600">滾轉:</span>
-              <input id="slider-roll" type="range" min="-35" max="35" step="1" value="0" class="flex-1" />
-              <span id="label-roll" class="text-[10px] font-bold text-sky-800 w-7 text-right">0°</span>
+            <div class="ctrl-row">
+              <div class="ctrl-head"><span class="ctrl-label">滾轉角</span><span id="label-roll" class="ctrl-val">0°</span></div>
+              <input id="slider-roll" type="range" min="-35" max="35" step="1" value="0" />
             </div>
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] text-slate-600">蒙皮不透明:</span>
-              <input id="slider-opacity" type="range" min="0.15" max="1" step="0.05" value="0.80" class="flex-1" />
-              <span id="label-opacity" class="text-[10px] font-bold text-sky-800 w-7 text-right">80%</span>
+            <div class="ctrl-row">
+              <div class="ctrl-head"><span class="ctrl-label">蒙皮不透明</span><span id="label-opacity" class="ctrl-val">80%</span></div>
+              <input id="slider-opacity" type="range" min="0.15" max="1" step="0.05" value="0.80" />
             </div>
           </div>
 
-          <!-- 飛行模式動作列 + 風向方位規則說明 -->
-          <div id="flight-action-bar" class="hidden flex flex-wrap items-center justify-between gap-1.5 px-0.5">
-            <span class="text-[9.5px] text-slate-600">
-              風向定義：<b>0°=+Z</b>，俯視順時針為正（90°=+X）｜張緊採理想彈性直線繫線｜動態由 240 Hz RK4 連續積分
-            </span>
-            <div class="flex items-center gap-1">
-              <button id="btn-reel-in" class="glass-btn py-0.5 px-2 bg-amber-400 hover:bg-amber-500 text-slate-900 rounded-lg font-bold text-[10px]">收線 -3m</button>
-              <button id="btn-reel-out" class="glass-btn py-0.5 px-2 bg-sky-700 hover:bg-sky-800 text-white rounded-lg font-bold text-[10px]">放線 +3m</button>
-              <button id="btn-gust" class="glass-btn py-0.5 px-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-[10px]"><i class="fa-solid fa-bolt"></i> 陣風 +3.5</button>
-              <button id="btn-reset-flight" class="glass-btn py-0.5 px-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-bold text-[10px]">重設放飛</button>
+          <!-- 飛行模式動作列 -->
+          <div id="flight-action-bar" class="hidden space-y-1.5">
+            <div class="grid grid-cols-4 gap-1.5">
+              <button id="btn-reel-in" class="glass-btn py-1.5 px-1 bg-amber-400 hover:bg-amber-500 text-slate-900 rounded-xl font-bold text-[10.5px] whitespace-nowrap">收線 -3m</button>
+              <button id="btn-reel-out" class="glass-btn py-1.5 px-1 bg-sky-700 hover:bg-sky-800 text-white rounded-xl font-bold text-[10.5px] whitespace-nowrap">放線 +3m</button>
+              <button id="btn-gust" class="glass-btn py-1.5 px-1 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-[10.5px] whitespace-nowrap"><i class="fa-solid fa-bolt"></i> 陣風</button>
+              <button id="btn-reset-flight" class="glass-btn py-1.5 px-1 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl font-bold text-[10.5px] whitespace-nowrap">重設放飛</button>
             </div>
+            <p class="text-[9.5px] text-slate-500 leading-snug">
+              風向定義：<b>0° = +Z</b>，俯視順時針為正（90° = +X）｜張緊採理想彈性直線繫線｜由 240 Hz RK4 動力學連續積分
+            </p>
           </div>
         </div>
 
         <!-- TAB 2: 結構、翼面配置、繫線點與尾翼 -->
-        <div id="tab-structure" class="hidden space-y-1.5">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            <div class="flex items-center gap-1.5 bg-slate-50 rounded-xl p-1.5 border border-slate-200/70">
-              <span class="text-[10px] font-semibold text-slate-600 whitespace-nowrap">拓樸結構:</span>
-              <select id="select-topology" class="flex-1 text-[11px] bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 font-medium text-slate-800"></select>
+        <div id="tab-structure" class="hidden space-y-2">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div class="ctrl-row bg-slate-50 rounded-xl p-2 border border-slate-200/70">
+              <span class="ctrl-label">拓樸結構</span>
+              <select id="select-topology" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2 py-1 font-medium text-slate-800"></select>
             </div>
-            <div class="flex items-center gap-1.5 bg-slate-50 rounded-xl p-1.5 border border-slate-200/70">
-              <span class="text-[10px] font-semibold text-slate-600 whitespace-nowrap">翼面配置:</span>
-              <select id="select-sail-config" class="flex-1 text-[11px] bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 font-medium text-slate-800"></select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-slate-50/90 rounded-xl p-1.5 border border-slate-200/70">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] text-slate-600 whitespace-nowrap">繫線前後:</span>
-              <input id="slider-bridle-axial" type="range" min="0.08" max="0.46" step="0.01" value="0.24" class="flex-1" />
-              <span id="label-bridle-axial" class="text-[10px] font-bold text-blue-700 w-8 text-right">0.24</span>
-            </div>
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] text-slate-600 whitespace-nowrap">提線垂距:</span>
-              <input id="slider-bridle-drop" type="range" min="0.04" max="0.45" step="0.01" value="0.22" class="flex-1" />
-              <span id="label-bridle-drop" class="text-[10px] font-bold text-blue-700 w-8 text-right">0.22</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <label class="flex items-center gap-1 cursor-pointer whitespace-nowrap text-[10px] font-semibold text-slate-700">
-                <input type="checkbox" id="chk-tail" checked class="w-3 h-3 accent-sky-700"> 尾翼
-              </label>
-              <input id="slider-tail-length" type="range" min="0.3" max="3.0" step="0.1" value="1.0" class="flex-1" />
-              <span id="label-tail-length" class="text-[10px] font-bold text-rose-700 w-8 text-right">1.0m</span>
+            <div class="ctrl-row bg-slate-50 rounded-xl p-2 border border-slate-200/70">
+              <span class="ctrl-label">翼面配置</span>
+              <select id="select-sail-config" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2 py-1 font-medium text-slate-800"></select>
             </div>
           </div>
 
-          <div id="structure-summary-line" class="text-[10px] text-slate-600 bg-slate-100/80 px-2 py-1 rounded-lg border border-slate-200 flex flex-wrap gap-x-3 gap-y-0.5"></div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2 bg-slate-50/90 rounded-xl p-2 border border-slate-200/70">
+            <div class="ctrl-row">
+              <div class="ctrl-head"><span class="ctrl-label">繫線前後比例</span><span id="label-bridle-axial" class="ctrl-val text-blue-700">0.24</span></div>
+              <input id="slider-bridle-axial" type="range" min="0.08" max="0.46" step="0.01" value="0.24" />
+            </div>
+            <div class="ctrl-row">
+              <div class="ctrl-head"><span class="ctrl-label">提線垂距比例</span><span id="label-bridle-drop" class="ctrl-val text-blue-700">0.22</span></div>
+              <input id="slider-bridle-drop" type="range" min="0.04" max="0.45" step="0.01" value="0.22" />
+            </div>
+            <div class="ctrl-row">
+              <div class="ctrl-head">
+                <label class="ctrl-label flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chk-tail" checked class="w-3.5 h-3.5 accent-sky-700"> 尾翼長度</label>
+                <span id="label-tail-length" class="ctrl-val text-rose-700">1.0 m</span>
+              </div>
+              <input id="slider-tail-length" type="range" min="0.3" max="3.0" step="0.1" value="1.0" />
+            </div>
+          </div>
+
+          <div id="structure-summary-line" class="text-[10px] text-slate-600 bg-slate-100/80 px-2 py-1.5 rounded-xl border border-slate-200 flex flex-wrap gap-x-3 gap-y-0.5 leading-relaxed"></div>
         </div>
 
         <!-- TAB 3: 材料預設、尺度效應與自訂參數 -->
-        <div id="tab-material" class="hidden space-y-1.5">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            <div class="flex items-center gap-1.5 bg-slate-50 rounded-xl p-1.5 border border-slate-200/70">
-              <span class="text-[10px] font-semibold text-slate-600 whitespace-nowrap">材料預設:</span>
-              <select id="select-material" class="flex-1 text-[11px] bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 font-medium text-slate-800"></select>
+        <div id="tab-material" class="hidden space-y-2">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div class="ctrl-row bg-slate-50 rounded-xl p-2 border border-slate-200/70">
+              <span class="ctrl-label">材料預設組</span>
+              <select id="select-material" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2 py-1 font-medium text-slate-800"></select>
             </div>
-            <div class="flex items-center gap-1.5 bg-slate-50 rounded-xl p-1.5 border border-slate-200/70">
-              <span class="text-[10px] font-semibold text-slate-600 whitespace-nowrap">單元邊長 L:</span>
-              <input id="slider-edge-length" type="range" min="0.15" max="0.88" step="0.01" value="0.22" class="flex-1" />
-              <span id="label-edge-length" class="text-[10px] font-bold text-sky-800 w-10 text-right">0.22m</span>
+            <div class="ctrl-row bg-slate-50 rounded-xl p-2 border border-slate-200/70">
+              <div class="ctrl-head"><span class="ctrl-label">單單元邊長 L</span><span id="label-edge-length" class="ctrl-val">0.22 m</span></div>
+              <input id="slider-edge-length" type="range" min="0.15" max="0.88" step="0.01" value="0.22" />
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-amber-50/70 rounded-xl p-1.5 border border-amber-200/70">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] text-slate-700 whitespace-nowrap">骨架線密度:</span>
-              <input id="input-strut-density" type="number" step="0.1" min="0.5" max="60" value="2.5" class="w-14 text-[10px] bg-white border border-slate-300 rounded px-1 py-0.5 text-right" />
-              <span class="text-[9px] text-slate-500">g/m</span>
+          <div class="grid grid-cols-3 gap-1.5 bg-amber-50/70 rounded-xl p-2 border border-amber-200/70">
+            <div class="ctrl-row">
+              <span class="text-[10px] font-semibold text-slate-700 whitespace-nowrap">骨架線密度</span>
+              <div class="flex items-center gap-1">
+                <input id="input-strut-density" type="number" step="0.1" min="0.5" max="60" value="2.5" class="w-full text-xs bg-white border border-slate-300 rounded px-1.5 py-0.5 text-right" />
+                <span class="text-[9.5px] text-slate-500 whitespace-nowrap">g/m</span>
+              </div>
             </div>
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] text-slate-700 whitespace-nowrap">蒙皮面密度:</span>
-              <input id="input-sail-density" type="number" step="1" min="4" max="200" value="22" class="w-14 text-[10px] bg-white border border-slate-300 rounded px-1 py-0.5 text-right" />
-              <span class="text-[9px] text-slate-500">g/m²</span>
+            <div class="ctrl-row">
+              <span class="text-[10px] font-semibold text-slate-700 whitespace-nowrap">蒙皮面密度</span>
+              <div class="flex items-center gap-1">
+                <input id="input-sail-density" type="number" step="1" min="4" max="200" value="22" class="w-full text-xs bg-white border border-slate-300 rounded px-1.5 py-0.5 text-right" />
+                <span class="text-[9.5px] text-slate-500 whitespace-nowrap">g/m²</span>
+              </div>
             </div>
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] text-slate-700 whitespace-nowrap">接點質量:</span>
-              <input id="input-joint-mass" type="number" step="0.05" min="0.05" max="20" value="0.25" class="w-14 text-[10px] bg-white border border-slate-300 rounded px-1 py-0.5 text-right" />
-              <span class="text-[9px] text-slate-500">g/點</span>
+            <div class="ctrl-row">
+              <span class="text-[10px] font-semibold text-slate-700 whitespace-nowrap">單接點質量</span>
+              <div class="flex items-center gap-1">
+                <input id="input-joint-mass" type="number" step="0.05" min="0.05" max="20" value="0.25" class="w-full text-xs bg-white border border-slate-300 rounded px-1.5 py-0.5 text-right" />
+                <span class="text-[9.5px] text-slate-500 whitespace-nowrap">g/點</span>
+              </div>
             </div>
           </div>
-          <p id="material-credibility-note" class="text-[9px] text-amber-900 px-1"></p>
+          <p id="material-credibility-note" class="text-[10px] text-amber-900 leading-snug px-0.5"></p>
         </div>
 
         <!-- TAB 4: 動態穩定性擾動測試 -->
-        <div id="tab-stability" class="hidden space-y-1.5">
-          <div class="flex flex-wrap items-center justify-between gap-1.5 bg-slate-50 rounded-xl p-1.5 border border-slate-200/70">
-            <div class="flex flex-wrap items-center gap-1">
-              <span class="text-[10px] font-semibold text-slate-700">注入物理擾動：</span>
-              <button id="btn-pert-roll" class="glass-btn px-2 py-0.5 rounded-lg bg-sky-700 text-white text-[10px] font-semibold">滾轉 +20°</button>
-              <button id="btn-pert-yaw" class="glass-btn px-2 py-0.5 rounded-lg bg-indigo-700 text-white text-[10px] font-semibold">偏航 +20°</button>
-              <button id="btn-pert-pitch" class="glass-btn px-2 py-0.5 rounded-lg bg-emerald-700 text-white text-[10px] font-semibold">俯仰 +15°</button>
-              <button id="btn-pert-gust" class="glass-btn px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[10px] font-semibold">陣風 +4 m/s</button>
-            </div>
-            <button id="btn-export-live-csv" class="glass-btn px-2 py-0.5 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-[10px] font-semibold">
-              <i class="fa-solid fa-file-csv text-emerald-700"></i> 匯出當前測試 CSV
+        <div id="tab-stability" class="hidden space-y-2">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-slate-50 rounded-xl p-2 border border-slate-200/70">
+            <button id="btn-pert-roll" class="glass-btn py-1.5 px-2 rounded-xl bg-sky-700 text-white text-[10.5px] font-semibold whitespace-nowrap">滾轉 +20°</button>
+            <button id="btn-pert-yaw" class="glass-btn py-1.5 px-2 rounded-xl bg-indigo-700 text-white text-[10.5px] font-semibold whitespace-nowrap">偏航 +20°</button>
+            <button id="btn-pert-pitch" class="glass-btn py-1.5 px-2 rounded-xl bg-emerald-700 text-white text-[10.5px] font-semibold whitespace-nowrap">俯仰 +15°</button>
+            <button id="btn-pert-gust" class="glass-btn py-1.5 px-2 rounded-xl bg-rose-600 text-white text-[10.5px] font-semibold whitespace-nowrap">陣風 +4 m/s</button>
+            <button id="btn-export-live-csv" class="col-span-2 sm:col-span-1 glass-btn py-1.5 px-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-[10.5px] font-semibold whitespace-nowrap">
+              <i class="fa-solid fa-file-csv text-emerald-700"></i> 匯出 CSV
             </button>
           </div>
-          <div id="stability-result-box" class="text-[10px] bg-white/90 rounded-xl p-2 border border-slate-200 text-slate-700">
+          <div id="stability-result-box" class="text-[10.5px] bg-white/95 rounded-xl p-2.5 border border-slate-200 text-slate-700 leading-relaxed">
             點選上方任一擾動按鈕，系統將以 240 Hz 固定步長剛體積分計算真實姿態恢復曲線（絕不使用人工插值平滑），並回報偏差峰值、後段振幅、恢復時間與角速度 RMS。
+          </div>
+        </div>
+
+        <!-- TAB 5: 手機完整物理數據抽屜（保留 100% 科學數據，桌面版由右上 HUD 顯示） -->
+        <div id="tab-data" class="hidden space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-[11px] font-bold text-slate-700">完整 SI 物理遙測</span>
+            <span id="mob-data-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-900">靜態風洞分析</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 bg-slate-100 rounded-xl p-2 border border-slate-200 text-center">
+            <div><span class="text-[9.5px] text-slate-500 block">離地高(最低點)</span><span class="hud-alt font-bold text-slate-900 text-xs">0</span> <span class="text-[9.5px] text-slate-500">m</span></div>
+            <div><span class="text-[9.5px] text-slate-500 block">機體攻角 α</span><span class="hud-aoa font-bold text-sky-800 text-xs">25.0</span><span class="text-[9.5px] text-slate-500">°</span></div>
+            <div><span class="text-[9.5px] text-slate-500 block">線仰角 θ</span><span class="hud-elev font-bold text-indigo-800 text-xs">--</span><span class="text-[9.5px] text-slate-500">°</span></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl px-2.5 py-1.5 flex justify-between"><span class="text-emerald-800 font-semibold">L 升力</span><span class="font-bold"><span class="hud-lift">0</span> N</span></div>
+            <div class="bg-rose-50/80 border border-rose-200 rounded-xl px-2.5 py-1.5 flex justify-between"><span class="text-rose-800 font-semibold">D 阻力</span><span class="font-bold"><span class="hud-drag">0</span> N</span></div>
+            <div class="bg-amber-50/80 border border-amber-200 rounded-xl px-2.5 py-1.5 flex justify-between"><span class="text-amber-800 font-semibold">W 重力</span><span class="font-bold"><span class="hud-weight">0</span> N</span></div>
+            <div class="bg-sky-50/80 border border-sky-200 rounded-xl px-2.5 py-1.5 flex justify-between"><span class="text-sky-800 font-semibold">T 線張力</span><span class="font-bold"><span class="hud-tension">0</span> N</span></div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-2 border border-slate-200 space-y-1 text-[10.5px]">
+            <div class="flex justify-between gap-2"><span class="text-slate-600 whitespace-nowrap">合力 |ΣF| (殘差)</span><span class="font-semibold text-slate-800 whitespace-nowrap"><span class="hud-net-force">0</span> N (<span class="hud-force-res">0%</span>)</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-600 whitespace-nowrap">合力矩 |Στ| (殘差)</span><span class="font-semibold text-slate-800 whitespace-nowrap"><span class="hud-torque">0</span> N·m (<span class="hud-torque-res">0%</span>)</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-600 whitespace-nowrap">升重比 L/W · 升阻比 L/D</span><span class="font-semibold text-slate-800 whitespace-nowrap"><span class="hud-lw">0</span> · <span class="hud-ld">0</span></span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-600 whitespace-nowrap">俯仰 / 偏航 / 滾轉</span><span class="hud-euler font-semibold text-slate-700 whitespace-nowrap">0° / 0° / 0°</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-600 whitespace-nowrap">角速度 |ω| · 尾流遮蔽</span><span class="font-semibold text-slate-700 whitespace-nowrap"><span class="hud-omega">0</span> rad/s · <span class="hud-wake text-amber-800">0%</span></span></div>
+            <div class="flex justify-between gap-2 pt-1 border-t border-slate-200"><span class="text-slate-600 whitespace-nowrap">持線 1.00m｜繫點 y_b / CG</span><span class="font-semibold text-slate-700 whitespace-nowrap"><span class="hud-bridle-y">--</span> / <span class="hud-cg-y">--</span> m</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-600 whitespace-nowrap">直線繫線實距 d (伸長 ΔL)</span><span class="font-semibold text-slate-700 whitespace-nowrap"><span class="hud-tether-dist">--</span> m (<span class="hud-tether-stretch">+0</span> m)</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-600 whitespace-nowrap">迎風投影 / 自動計重總質量</span><span class="font-semibold text-slate-700 whitespace-nowrap"><span class="hud-proj">0</span> m² · <span class="hud-mass">0</span> g</span></div>
+          </div>
+
+          <div class="text-[9.5px] text-slate-500 flex flex-wrap gap-x-2 gap-y-0.5 px-0.5">
+            <span><b class="text-emerald-700">L</b> 升力</span>
+            <span><b class="text-rose-700">D</b> 阻力</span>
+            <span><b class="text-amber-700">W</b> 重力</span>
+            <span><b class="text-sky-700">T</b> 張力</span>
+            <span><b class="text-teal-700">V_w</b> 環境風</span>
+            <span><b class="text-violet-700">V_rel</b> 相對氣流</span>
+            <span><b class="text-orange-700">CG</b> 重心</span>
+            <span><b class="text-purple-700">CP</b> 壓力中心</span>
+            <span><b class="text-blue-700">B</b> 繫線點</span>
           </div>
         </div>
 
@@ -381,9 +506,20 @@
     </div>
   </div>
 
+  <!-- =========================================================
+       MOBILE FIXED BOTTOM TOOLBAR (< 768px): 風場｜結構｜材料｜擾動｜數據
+       ========================================================= -->
+  <nav id="mobile-tabbar" class="ui-chrome ui-guard mobile-only grid grid-cols-5 gap-1">
+    <button class="mob-tab-btn" data-tab="flight"><i class="fa-solid fa-wind text-xs"></i><span>風場</span></button>
+    <button class="mob-tab-btn" data-tab="structure"><i class="fa-solid fa-cubes text-xs"></i><span>結構</span></button>
+    <button class="mob-tab-btn" data-tab="material"><i class="fa-solid fa-ruler-combined text-xs"></i><span>材料</span></button>
+    <button class="mob-tab-btn" data-tab="stability"><i class="fa-solid fa-wave-square text-xs"></i><span>擾動</span></button>
+    <button class="mob-tab-btn" data-tab="data"><i class="fa-solid fa-gauge-high text-xs"></i><span>數據</span></button>
+  </nav>
+
   <!-- 控制變因比較與 CSV 匯出彈窗 -->
-  <div id="compare-modal" class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-900/45 backdrop-blur-sm hidden">
-    <div class="glass-panel max-w-4xl w-full p-4 sm:p-5 rounded-3xl max-h-[92vh] overflow-y-auto space-y-3 text-xs">
+  <div id="compare-modal" class="ui-guard fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-900/45 backdrop-blur-sm hidden">
+    <div class="glass-panel max-w-4xl w-full p-4 sm:p-5 rounded-3xl max-h-[90dvh] dock-scroll space-y-3 text-xs">
       <div class="flex justify-between items-center border-b border-slate-200 pb-2">
         <h3 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
           <i class="fa-solid fa-code-compare text-indigo-700"></i> 控制變因雙組實驗與 CSV 匯出
@@ -466,8 +602,8 @@
   </div>
 
   <!-- 模擬假設、判準定義與科學可信度彈窗 -->
-  <div id="assumptions-modal" class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-900/45 backdrop-blur-sm hidden">
-    <div class="glass-panel max-w-2xl w-full p-4 sm:p-5 rounded-3xl max-h-[90vh] overflow-y-auto space-y-3 text-xs leading-relaxed text-slate-700">
+  <div id="assumptions-modal" class="ui-guard fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-900/45 backdrop-blur-sm hidden">
+    <div class="glass-panel max-w-2xl w-full p-4 sm:p-5 rounded-3xl max-h-[88dvh] dock-scroll space-y-3 text-xs leading-relaxed text-slate-700">
       <div class="flex justify-between items-center border-b border-slate-200 pb-2">
         <h3 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
           <i class="fa-solid fa-flask text-amber-600"></i> 物理模型假設、穩定判準與測量基準說明
@@ -476,21 +612,21 @@
       </div>
 
       <div class="p-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-[11px]">
-        <strong>公開測試版科學界線聲明（V2.1 Preview）：</strong><br>
+        <strong>公開測試版科學界線聲明（V2.1.1 Preview｜達文西之眼）：</strong><br>
         <strong>目前已完成程式數值驗證，尚未完成實體風箏實驗校正。</strong>本系統為低階剛體 6-DOF 數值模擬（240 Hz RK4），非 CFD 亦非有限元素（FEM）結構應力分析，定位為公開測試版，尚未完成正式實體試飛校準。
       </div>
 
       <div class="space-y-2">
         <p><strong>1. 高度基準與理想彈性直線繫線模型：</strong><br>
         • 放飛者持線錨點固定於 <code>(0, 1.00 m, 0)</code>；主儀表顯示之「離地高」為<strong>風箏最低頂點距地面 (y=0) 之垂直距離</strong>。<br>
-        • 風箏線採<strong>單向理想彈性直線模型</strong>（<code>EA = 220 N</code>）：張緊時繪製為直線（不以裝飾弧線誤導），其實際長度為 <code>d = L₀ + T/(EA/L₀)</code>。例如 <code>L₀=9 m, T=8.44 N, θ=40.1°</code> 時，剛性直線高度為 <code>6.80 m</code>，加上繩材彈性伸長貢獻 <code>+0.22 m</code> 得繫線點高度 <code>y_b = 7.02 m</code>，再減去繫線點至風箏最低點垂直差 <code>-0.14 m</code> 即為離地高 <code>6.88 m</code>。</p>
+        • 風箏線採<strong>單向理想彈性直線模型</strong>（<code>EA = 220 N</code>）：張緊時繪製為直線，實際長度 <code>d = L₀ + T/(EA/L₀)</code>。例如 <code>L₀=9 m, T=8.44 N, θ=40.1°</code> 時，剛性直線高度 <code>6.80 m</code> ＋ 彈性伸長垂直貢獻 <code>+0.22 m</code> ＝ 繫線點高 <code>y_b = 7.02 m</code>，扣除繫線點至風箏最低點差 <code>-0.14 m</code> 即為離地高 <code>6.88 m</code>。</p>
 
         <p><strong>2. 「穩定平衡滯空」明確判定條件：</strong><br>
-        同時滿足以下 5 項定量條件時才顯示為「穩定平衡滯空」：<code>離地高度 &gt; 0.05 m</code>、<code>風箏線張緊 (T &gt; 0)</code>、<code>角速度 |ω| &lt; 0.08 rad/s</code>、<code>合力殘差 |ΣF|/W &lt; 1%</code>、<code>力矩殘差 |Στ|/(W·c) &lt; 1%</code>。數值欄位僅於嚴格等於零時顯示 <code>0</code>，極小殘差（&lt; 10⁻⁴）以科學記號呈現（例如 <code>1.3e-15</code>）。</p>
+        同時滿足以下 5 項定量條件時顯示為「穩定平衡滯空」：<code>離地高度 &gt; 0.05 m</code>、<code>風箏線張緊 (T &gt; 0)</code>、<code>角速度 |ω| &lt; 0.08 rad/s</code>、<code>合力殘差 |ΣF|/W &lt; 1%</code>、<code>力矩殘差 |Στ|/(W·c) &lt; 1%</code>。數值欄位僅嚴格等於零時顯示 <code>0</code>，極小殘差以科學記號呈現。</p>
 
         <p><strong>3. 靜態風洞觀察 vs 動態飛行模擬之區分：</strong><br>
         • <strong>幾何觀察（靜態風洞分析）</strong>：固定風箏於指定俯仰／偏航／滾轉姿態，計算瞬時氣動力、法向量與壓力中心。<br>
-        • <strong>飛行模擬（即時 6-DOF 動力學）</strong>：全程由牛頓－尤拉方程以 240 Hz 固定步長 RK4 連續積分演化；飛行中微調風速、風向、線長、繫線點、尾翼或材料時皆於原地動態響應，絕不瞬移至預求平衡點。</p>
+        • <strong>飛行模擬（即時 6-DOF 動力學）</strong>：全程由牛頓－尤拉方程以 240 Hz 固定步長 RK4 連續積分演化；飛行中微調風速、風向、線長、繫線點、尾翼或材料皆於原地動態響應。</p>
 
         <p><strong>4. 理論、經驗模型與尚未驗證項目：</strong><br>
         • <strong>文獻理論</strong>：NASA GRC 四力平衡與繫線點力矩平衡、剛體尤拉方程、ρ = 1.225 kg/m³、單向無推力繩索。<br>

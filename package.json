@@ -11,6 +11,7 @@
     "test": "node tests/phase2_core_physics.test.mjs && node tests/phase3_structure.test.mjs && node tests/phase4_verification.mjs"
   },
   "devDependencies": {
-    "playwright-core": "^1.66.1"
+    "playwright-core": "^1.66.1",
+    "qrcode": "^1.5.4"
   }
 }

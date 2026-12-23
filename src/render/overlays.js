@@ -312,9 +312,9 @@ export class ScienceOverlays {
   }
 
   /**
-   * 3D 世界座標投影至螢幕像素，並執行 2D 碰撞避讓（固定螢幕尺寸、絕不互相覆蓋）
+   * 3D 世界座標投影至螢幕像素，並執行 2D 碰撞避讓（限制於實際可用視區內，絕不漂移到面板後方）
    */
-  _updateScreenLabels(camera, width, height, candidates) {
+  _updateScreenLabels(camera, width, height, candidates, safeInsets = null) {
     // 先全部隱藏
     for (const id of Object.keys(this.domLabels)) {
       this.domLabels[id].el.classList.add('hidden');
@@ -341,10 +341,9 @@ export class ScienceOverlays {
 
       // 估算固定像素膠囊寬高
       const textLen = rec.el.textContent.length;
-      const w = Math.max(24, textLen * 7.5 + 12);
+      const w = Math.max(24, textLen * 7.2 + 12);
       const h = 19;
 
-      // 初始輕微偏移（優先依優先方向散開）
       const ox = c.offsetPx ? c.offsetPx[0] : 0;
       const oy = c.offsetPx ? c.offsetPx[1] : -14;
 
@@ -360,13 +359,14 @@ export class ScienceOverlays {
       });
     }
 
-    // 迭代 2D AABB 避讓（12 輪，含視窗與 HUD 邊界保護）
+    // 迭代 2D AABB 避讓（嚴格限制於未被頂部列與底部抽屜遮擋之可用視區內）
     const padX = 5;
     const padY = 4;
-    const minX = 18;
-    const maxX = width - 18;
-    const minY = 26;
-    const maxY = height - 24;
+    const ins = safeInsets || { top: 20, bottom: 20, left: 14, right: 14 };
+    const minX = Math.max(14, (ins.left || 0) + 10);
+    const maxX = Math.min(width - 14, width - (ins.right || 0) - 10);
+    const minY = Math.max(22, (ins.top || 0) + 10);
+    const maxY = Math.min(height - 20, height - (ins.bottom || 0) - 10);
 
     for (let iter = 0; iter < 12; iter++) {
       for (let i = 0; i < placed.length; i++) {
@@ -422,7 +422,7 @@ export class ScienceOverlays {
   /**
    * 每幀更新所有 3D 科學疊層與 2D 避讓標籤
    */
-  update(mode, viewMode, camera, viewportW, viewportH, structure, telemetry, sim, renderDt) {
+  update(mode, viewMode, camera, viewportW, viewportH, structure, telemetry, sim, renderDt, safeInsets = null) {
     const span = Math.max(structure.spanX, structure.chordZ, structure.heightY, 0.22);
     const cgWorld = new THREE.Vector3(telemetry.pos.x, telemetry.pos.y, telemetry.pos.z);
     const cpWorld = new THREE.Vector3(telemetry.aero.cpWorld.x, telemetry.aero.cpWorld.y, telemetry.aero.cpWorld.z);
@@ -736,6 +736,6 @@ export class ScienceOverlays {
       }
     ];
 
-    this._updateScreenLabels(camera, viewportW, viewportH, candidates);
+    this._updateScreenLabels(camera, viewportW, viewportH, candidates, safeInsets);
   }
 }

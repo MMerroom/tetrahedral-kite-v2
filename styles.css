@@ -4,33 +4,43 @@
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
   --app-height: 100vh;
+  --app-height: 100dvh;
+  --mobile-tabbar-h: 50px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
 }
 
 html, body {
   width: 100%;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   height: var(--app-height);
   overflow: hidden;
+  overscroll-behavior: none;
   margin: 0;
   padding: 0;
   background: #dce6f0;
   font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
   touch-action: none;
   position: fixed;
-  left: 0;
-  top: 0;
+  inset: 0;
 }
 
 #canvas-container {
-  width: 100vw;
-  height: var(--app-height);
+  width: 100%;
+  height: 100%;
   position: absolute;
-  left: 0;
-  top: 0;
+  inset: 0;
+  touch-action: none;
 }
 
-/* 固定像素大小之 2D 投影標籤層與避讓引線（絕不隨 3D 鏡頭縮放失控） */
+/* 固定像素 2D 投影標籤層與避讓引線 */
 #label-leaders {
   position: absolute;
   inset: 0;
@@ -64,10 +74,10 @@ html, body {
 }
 
 .glass-panel {
-  background: rgba(248, 250, 252, 0.90);
+  background: rgba(248, 250, 252, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(203, 213, 225, 0.78);
+  border: 1px solid rgba(203, 213, 225, 0.82);
   box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.16);
 }
 
@@ -75,29 +85,172 @@ html, body {
   transition: transform 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 .glass-btn:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
-.bottom-dock-container {
+/* --- Mobile Top Chrome (< 768px) --- */
+#mobile-top-chrome {
   position: fixed;
-  bottom: max(calc(0.35rem + var(--sab)), 10px);
-  left: max(calc(0.5rem + var(--sal)), 8px);
-  right: max(calc(0.5rem + var(--sar)), 8px);
+  top: calc(6px + var(--sat));
+  left: calc(8px + var(--sal));
+  right: calc(8px + var(--sar));
+  z-index: 25;
+  pointer-events: none;
 }
-@media (min-width: 768px) {
-  .bottom-dock-container {
-    bottom: calc(0.65rem + var(--sab));
-    left: 50%;
-    transform: translateX(-50%);
-    right: auto;
-    width: 92%;
-    max-width: 840px;
+
+/* --- Mobile Fixed Bottom Tab Bar (< 768px) --- */
+#mobile-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: 4px calc(6px + var(--sar)) calc(4px + var(--sab)) calc(6px + var(--sal));
+  background: rgba(248, 250, 252, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(203, 213, 225, 0.9);
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+}
+
+.mob-tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #475569;
+  min-height: 40px;
+  white-space: nowrap;
+}
+.mob-tab-btn.active {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+/* --- Responsive Mobile vs Desktop Layout (Portrait <768px OR Mobile Landscape <=500px height) --- */
+.mobile-only {
+  display: none !important;
+}
+.desktop-only {
+  display: block;
+}
+.desktop-only.flex {
+  display: flex;
+}
+@media (max-width: 767.98px), ((max-height: 500px) and (max-width: 960px)) {
+  .mobile-only {
+    display: flex !important;
+  }
+  .mobile-only.grid {
+    display: grid !important;
+  }
+  .desktop-only {
+    display: none !important;
+  }
+}
+.fab-hidden {
+  display: none !important;
+}
+
+/* --- Unified Bottom Shell: Mobile Bottom Sheet vs Desktop Floating Dock --- */
+#bottom-shell {
+  position: fixed;
+  z-index: 26;
+  pointer-events: none;
+}
+
+@media (max-width: 767.98px), ((max-height: 500px) and (max-width: 960px)) {
+  #bottom-shell {
+    left: calc(6px + var(--sal));
+    right: calc(6px + var(--sar));
+    bottom: calc(var(--mobile-tabbar-h) + var(--sab) + 4px);
+  }
+  #bottom-shell-card {
+    max-height: 44dvh;
+    border-radius: 18px;
+    transition: max-height 0.18s ease, transform 0.2s ease, opacity 0.18s ease;
+  }
+  #bottom-shell-card.sheet-tall {
+    max-height: 54dvh;
+  }
+  #bottom-shell.sheet-closed {
+    display: none;
   }
 }
 
+@media (min-width: 768px) and (min-height: 501px), (min-width: 961px) {
+  #bottom-shell {
+    bottom: calc(0.65rem + var(--sab));
+    left: 50%;
+    transform: translateX(-50%);
+    width: 92%;
+    max-width: 840px;
+  }
+  #bottom-shell-card {
+    max-height: 40dvh;
+    border-radius: 16px;
+  }
+}
+
+/* 行動裝置橫向最佳化（避免上下擠壓 3D 視野） */
+@media (max-width: 920px) and (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --mobile-tabbar-h: 42px;
+  }
+  #mobile-top-chrome {
+    top: calc(4px + var(--sat));
+  }
+  .mob-tab-btn {
+    flex-direction: row;
+    gap: 4px;
+    min-height: 32px;
+    font-size: 10px;
+  }
+  #bottom-shell-card {
+    max-height: 48dvh;
+  }
+}
+
+/* 獨立捲動容器（不誤觸 3D 畫布與整頁捲動） */
 .dock-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
+}
+
+/* 防擠壓直排之控制列（任何 360px 螢幕皆保持標籤、數值、單位橫向對齊） */
+.ctrl-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.ctrl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.ctrl-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+}
+.ctrl-val {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0369a1;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 input[type="range"] {
@@ -106,26 +259,28 @@ input[type="range"] {
   background: #cbd5e1;
   border-radius: 9999px;
   outline: none;
-  height: 4px;
+  height: 5px;
+  width: 100%;
+  touch-action: none;
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #0369a1;
   border: 2px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(3, 105, 161, 0.4);
+  box-shadow: 0 1px 4px rgba(3, 105, 161, 0.45);
   cursor: pointer;
 }
 input[type="range"]::-moz-range-thumb {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #0369a1;
   border: 2px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(3, 105, 161, 0.4);
+  box-shadow: 0 1px 4px rgba(3, 105, 161, 0.45);
   cursor: pointer;
 }
 
@@ -134,11 +289,18 @@ input[type="range"]::-moz-range-thumb {
   color: #ffffff;
   box-shadow: 0 1px 3px rgba(3, 105, 161, 0.28);
 }
-
 .tab-btn-idle {
   color: #475569;
   background: transparent;
 }
 .tab-btn-idle:hover {
   background: rgba(255, 255, 255, 0.7);
+}
+
+/* 沉浸式觀察模式：隱藏所有非必要 UI */
+body.immersive-mode .ui-chrome {
+  display: none !important;
+}
+body.immersive-mode #btn-exit-immersive {
+  display: inline-flex !important;
 }
